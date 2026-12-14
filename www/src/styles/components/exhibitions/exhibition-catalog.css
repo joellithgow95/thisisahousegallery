@@ -114,20 +114,10 @@
 }
 
 /* Entry Image */
-.catalog-entry__image {
-    background: #f5f5f5;
-    display: flex;
-    justify-content: center;
-    align-items: center;
-    min-height: 200px;
-}
-
+/* The photo fills the column at its own aspect ratio; no letterbox. */
 .catalog-entry__image img {
-    max-width: 100%;
-    max-height: 300px;
-    width: auto;
+    width: 100%;
     height: auto;
-    object-fit: contain;
     display: block;
 }
 
@@ -199,7 +189,7 @@
 .catalog-entry__price {
     font-family: var(--font-family-heading);
     font-size: var(--font-size-body);
-    font-weight: var(--font-weight-heavy);
+    font-weight: normal;
     margin: var(--size-15) 0 0 0;
     color: var(--color-black);
 }
@@ -233,7 +223,7 @@
     }
 
     .catalog-entry__image img {
-        max-height: 250px;
+        max-width: 360px;
     }
 
     .catalog-header__title {
@@ -329,19 +319,9 @@
         align-items: start;
     }
 
-    .catalog-entry__image {
-        background: #f0f0f0;
-        display: flex;
-        justify-content: center;
-        align-items: flex-start;
-    }
-
     .catalog-entry__image img {
-        max-height: 1.8in;
-        max-width: 100%;
-        width: auto;
+        width: 100%;
         height: auto;
-        object-fit: contain;
     }
 
     .catalog-entry__placeholder {
@@ -385,7 +365,7 @@
 
     .catalog-entry__price {
         font-size: 10pt;
-        font-weight: bold;
+        font-weight: normal;
         margin-top: 6pt;
     }
 

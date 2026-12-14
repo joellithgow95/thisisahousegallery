@@ -199,7 +199,9 @@ class Artwork(Base):
         secondary="artwork_artists", back_populates="artworks"
     )
     images: Mapped[list[Image]] = relationship(secondary="artwork_images")
-    tags: Mapped[list[Tag]] = relationship(secondary="artwork_tags")
+    tags: Mapped[list[Tag]] = relationship(
+        secondary="artwork_tags", order_by="ArtworkTag.sort_order"
+    )
     exhibitions: Mapped[list["Exhibition"]] = relationship(
         secondary="exhibition_artworks", back_populates="artworks"
     )
@@ -304,7 +306,10 @@ class Exhibition(Base):
     listing_image: Mapped[Optional[Image]] = relationship(foreign_keys=[listing_image_id])
 
     artists: Mapped[list[Artist]] = relationship(secondary="exhibition_artists")
-    artworks: Mapped[list[Artwork]] = relationship(secondary="exhibition_artworks")
+    # Ordered so catalog numbers follow ExhibitionArtwork.sort_order, not row order.
+    artworks: Mapped[list[Artwork]] = relationship(
+        secondary="exhibition_artworks", order_by="ExhibitionArtwork.sort_order"
+    )
     photos: Mapped[list[ExhibitionPhoto]] = relationship(
             back_populates="exhibition", cascade="all, delete-orphan",
             order_by="ExhibitionPhoto.sort_order",
