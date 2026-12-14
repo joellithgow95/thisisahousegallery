@@ -58,14 +58,41 @@ Copy `.env.example` to `.env` and adjust as needed.
 
 ## Database and backups
 
-The database is a single SQLite file, `cms.db` (created by the migrations).
-[Litestream](https://litestream.io) replicates it continuously to the
-`housegallery-cms` S3 bucket under `litestream/`; see `litestream.yml`.
+The database is a single SQLite file. Its home is the `housegallery-cms` S3
+bucket, under `litestream/` ([Litestream](https://litestream.io)); a machine
+only holds a working copy while the CMS runs. To make changes:
 
 ```bash
-litestream replicate -config litestream.yml       # run alongside the CMS
-litestream restore -config litestream.yml cms.db  # rebuild from S3
+cp .env.example .env     # then fill in the AWS key (from the password manager)
+docker compose up --build
+# admin: http://localhost:8000/admin   API: http://localhost:8000/v1
+docker compose down      # final sync to S3
 ```
+
+On start, `docker-entrypoint.sh` restores the latest copy from S3 into
+`./data/cms.db` and runs the migrations; while running, every change streams
+back to S3. Rules:
+
+- **One copy at a time.** Two machines running the CMS at once would each
+  overwrite the other's changes.
+- **S3 wins.** A `./data/cms.db` left from an earlier run is set aside as
+  `cms.db.prev-<time>` and replaced, since someone may have edited elsewhere.
+  Delete old `.prev` files when you like.
+- **Always `docker compose down`**, not just closing the terminal, so the last
+  changes reach S3.
+
+Scripts run inside the running container, so their writes are replicated too.
+Put photos in `./photos` (or set `PHOTOS_DIR`):
+
+```bash
+docker compose exec cms python -m scripts.ingest_images ingest --src /photos --credit "This is a House Gallery"
+docker compose exec cms python -m scripts.ingest_images link-artwork <artwork-slug> --image-ids <id>
+```
+
+Then rebuild the site against it: `PUBLIC_CMS_API_URL=http://localhost:8000/v1 npm run build` in `www/`.
+
+To pull a copy without running the CMS (for an archive, or to inspect):
+`docker compose run --rm --entrypoint litestream cms restore -o /data/snapshot.db /data/cms.db`.
 
 ### Moving data off the old Postgres
 
@@ -79,3 +106,7 @@ uv run python -m scripts.copy_postgres_to_sqlite \
 ```
 
 It refuses a non-empty target and compares row counts at the end.
+
+Then seed the bucket from it: `mkdir -p data && mv cms.db data/` and
+`docker compose up --build`. With no replica in S3 yet, the first start
+uploads the local file. After that, stop editing the old Postgres.
