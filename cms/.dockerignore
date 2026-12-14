@@ -1,0 +1,9 @@
+.venv
+.env
+.env.*
+data
+media
+origins
+cms.db*
+__pycache__
+*.pyc

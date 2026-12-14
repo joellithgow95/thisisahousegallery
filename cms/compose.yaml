@@ -1,0 +1,22 @@
+# Run the CMS locally against the database in S3:
+#
+#   docker compose up --build        # admin at http://localhost:8000/admin
+#   docker compose down              # final sync to S3, then stop
+#
+# Needs .env with AWS_ACCESS_KEY_ID and AWS_SECRET_ACCESS_KEY (see .env.example).
+# Run scripts against the running CMS with `docker compose exec cms ...`;
+# photos to ingest go in ./photos (or set PHOTOS_DIR).
+services:
+  cms:
+    build: .
+    env_file: .env
+    environment:
+      DATABASE_URL: sqlite:////data/cms.db
+      MEDIA_STORAGE: s3
+    ports:
+      - "127.0.0.1:${CMS_PORT:-8000}:8000"
+    volumes:
+      - ./data:/data
+      - ${PHOTOS_DIR:-./photos}:/photos:ro
+    # Litestream syncs on shutdown; give it time.
+    stop_grace_period: 30s
