@@ -1,0 +1,16 @@
+# Litestream (v0.5): replicates the CMS database to S3 while the CMS runs and
+# restores it when the container starts (docker-entrypoint.sh).
+# https://litestream.io/reference/config/
+#
+# Credentials come from .env (the same key the CMS uses for media) and are
+# expanded at load time. The litestream/ prefix is separate from the public
+# renditions/.
+dbs:
+  - path: /data/cms.db
+    replica:
+      type: s3
+      bucket: housegallery-cms
+      path: litestream/cms.db
+      region: us-west-2
+      access-key-id: ${AWS_ACCESS_KEY_ID}
+      secret-access-key: ${AWS_SECRET_ACCESS_KEY}

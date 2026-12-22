@@ -52,6 +52,11 @@ from app.schemas import (
 )
 from app.storage import get_storage
 
+
+def _name_key(name: str, id_: int) -> tuple[str, int]:
+    """Sort by name in Python: Postgres and SQLite collate text differently."""
+    return (name.casefold(), id_)
+
 router = APIRouter()
 
 
@@ -89,7 +94,8 @@ def get_home(db: Session = Depends(get_db)):
 
 @router.get("/tags", response_model=list[TagOut])
 def list_tags(db: Session = Depends(get_db)):
-    return db.execute(select(Tag).order_by(Tag.name)).scalars().all()
+    rows = db.execute(select(Tag)).scalars().all()
+    return sorted(rows, key=lambda t: _name_key(t.name, t.id))
 
 
 @router.get("/events", response_model=list[EventOut])
@@ -177,13 +183,12 @@ def list_artists(db: Session = Depends(get_db)):
             .options(
                 joinedload(Artist.profile_image).joinedload(Image.renditions),
             )
-            .order_by(Artist.name)
         )
         .unique()
         .scalars()
         .all()
     )
-    return rows
+    return sorted(rows, key=lambda a: _name_key(a.name, a.id))
 
 
 @router.get("/artists/{slug}", response_model=ArtistDetailOut)
@@ -226,8 +231,8 @@ def list_artworks(
         q = q.join(Artwork.tags).where(Tag.slug == tag)
     if exhibition:
         q = q.join(Artwork.exhibitions).where(Exhibition.slug == exhibition)
-    rows = db.execute(q.order_by(Artwork.title)).unique().scalars().all()
-    return rows
+    rows = db.execute(q).unique().scalars().all()
+    return sorted(rows, key=lambda w: _name_key(w.title, w.id))
 
 
 @router.get("/artworks/{slug}", response_model=ArtworkOut)

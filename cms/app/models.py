@@ -121,7 +121,7 @@ class Image(Base):
     )
 
     renditions: Mapped[list["Rendition"]] = relationship(
-        back_populates="image", cascade="all, delete-orphan"
+        back_populates="image", cascade="all, delete-orphan", order_by="Rendition.id"
     )
 
 
@@ -168,7 +168,8 @@ class Artist(Base):
     profile_image: Mapped[Optional[Image]] = relationship(foreign_keys=[profile_image_id])
 
     artworks: Mapped[list["Artwork"]] = relationship(
-        secondary="artwork_artists", back_populates="artists"
+        secondary="artwork_artists", back_populates="artists",
+        order_by=lambda: [ArtworkArtist.sort_order, ArtworkArtist.id],
     )
 
 
@@ -195,13 +196,23 @@ class Artwork(Base):
         DateTime, server_default=func.now(), onupdate=default_now
     )
 
+    # Every collection orders by its link table's sort_order, then the link's
+    # id (insertion order), so output doesn't depend on the database's row order.
     artists: Mapped[list[Artist]] = relationship(
-        secondary="artwork_artists", back_populates="artworks"
+        secondary="artwork_artists", back_populates="artworks",
+        order_by=lambda: [ArtworkArtist.sort_order, ArtworkArtist.id],
     )
-    images: Mapped[list[Image]] = relationship(secondary="artwork_images")
-    tags: Mapped[list[Tag]] = relationship(secondary="artwork_tags")
+    images: Mapped[list[Image]] = relationship(
+        secondary="artwork_images",
+        order_by=lambda: [ArtworkImage.sort_order, ArtworkImage.id],
+    )
+    tags: Mapped[list[Tag]] = relationship(
+        secondary="artwork_tags",
+        order_by=lambda: [ArtworkTag.sort_order, ArtworkTag.id],
+    )
     exhibitions: Mapped[list["Exhibition"]] = relationship(
-        secondary="exhibition_artworks", back_populates="artworks"
+        secondary="exhibition_artworks", back_populates="artworks",
+        order_by=lambda: [ExhibitionArtwork.sort_order, ExhibitionArtwork.id],
     )
 
     @property
@@ -303,11 +314,18 @@ class Exhibition(Base):
 
     listing_image: Mapped[Optional[Image]] = relationship(foreign_keys=[listing_image_id])
 
-    artists: Mapped[list[Artist]] = relationship(secondary="exhibition_artists")
-    artworks: Mapped[list[Artwork]] = relationship(secondary="exhibition_artworks")
+    artists: Mapped[list[Artist]] = relationship(
+        secondary="exhibition_artists",
+        order_by=lambda: [ExhibitionArtist.sort_order, ExhibitionArtist.id],
+    )
+    # Ordered so catalog numbers follow ExhibitionArtwork.sort_order, not row order.
+    artworks: Mapped[list[Artwork]] = relationship(
+        secondary="exhibition_artworks",
+        order_by=lambda: [ExhibitionArtwork.sort_order, ExhibitionArtwork.id],
+    )
     photos: Mapped[list[ExhibitionPhoto]] = relationship(
             back_populates="exhibition", cascade="all, delete-orphan",
-            order_by="ExhibitionPhoto.sort_order",
+            order_by=lambda: [ExhibitionPhoto.sort_order, ExhibitionPhoto.id],
         )
 
 
