@@ -17,9 +17,13 @@ from __future__ import annotations
 import io
 from dataclasses import dataclass, field
 
-from PIL import Image
+from PIL import Image, ImageOps
+from pillow_heif import register_heif_opener
 
 from app.storage import Storage, get_storage
+
+# iPhone photos arrive as HEIC, which Pillow can't open by itself.
+register_heif_opener()
 
 
 @dataclass(frozen=True)
@@ -72,7 +76,8 @@ def generate_renditions(data: bytes, storage: Storage | None = None) -> list[Gen
     results: list[GeneratedRendition] = []
     try:
         im = Image.open(io.BytesIO(data))
-        im.load()
+        # Phones store rotation as an EXIF flag; WebP output drops it, so apply it.
+        im = ImageOps.exif_transpose(im)
     except Exception as e:  # noqa: BLE001 - report, don't crash the batch
         return [
             GeneratedRendition(
