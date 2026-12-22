@@ -50,7 +50,11 @@ PHOTOS = [
      r"(2023111[12]_\d+\.jpg|IMG_(256[789]|257[0-5]|474[2-9]|4750|9888)\.heic)"),
 ]
 
-# Extra photos for works that already have one: (artwork slug, filenames).
+PHOTO_CREDIT = "Photo by Joseph Blake."
+SHOWCARD_CREDIT = "Graphic by Joseph Blake."
+
+# Photos of each Prairie work: (artwork slug, filenames). These replace the
+# phone shots taken as stand-ins for the printed catalog.
 PRAIRIE_WORKS = [
     ("coastal-prairie-bluff", ["Pbigone2", "Pbigone", "Pbigone3", "Pbigone4"]),
     ("prairie", ["Pvent1", "Pvent2"]),
@@ -104,6 +108,14 @@ JUNE_BELL = [
     ("Grief Bell", ["Cast Iron"]),
     ("Control Center (Big Head)", ["Paper Mache"]),
     ("Window In", ["Walnut", "Graphite on Paper"]),
+]
+
+
+# In the database since the Wagtail import, but never linked to their show.
+# Tajo McBurnie's piece keeps its "{unknown title}" until someone finds it.
+CLUB_WEAPON = [
+    "p-data-block-key-o2tj0-smoke-p-137",
+    "p-data-block-key-wyfjo-unknown-title-p-138",
 ]
 
 
@@ -172,6 +184,10 @@ def load_photos(db: Session, src: Path) -> None:
         alts[p] = f"{alts[p]} and {aw.title}" if p in alts else aw.title
     images = ingest(db, list(alts.items()))
 
+    showcards = {p for _, category, p in plan if category == "showcard"}
+    for path, img in images.items():
+        img.credit = SHOWCARD_CREDIT if path in showcards else PHOTO_CREDIT
+
     for ex, category, path in plan:
         img = images[path]
         linked = db.execute(select(ExhibitionPhoto.id).where(
@@ -180,6 +196,14 @@ def load_photos(db: Session, src: Path) -> None:
             order = next_order(db, ExhibitionPhoto.sort_order, ExhibitionPhoto.exhibition_id == ex.id)
             db.add(ExhibitionPhoto(exhibition_id=ex.id, image_id=img.id, category=category, sort_order=order))
             db.flush()
+    for aw in {aw for aw, _ in works}:
+        for link in db.execute(
+            select(ArtworkImage).join(Image, Image.id == ArtworkImage.image_id)
+            .where(ArtworkImage.artwork_id == aw.id,
+                   Image.file_path.like("originals/2026/devan-ponce-%"))
+        ).scalars():
+            db.delete(link)
+    db.flush()
     for aw, path in works:
         img = images[path]
         linked = db.execute(select(ArtworkImage.id).where(
@@ -227,6 +251,10 @@ def load_works(db: Session) -> None:
         aw.date, aw.size, aw.price = datetime(year, 1, 1), size, price
         set_materials(db, aw, materials)
         link_work(db, ex, aw, order)
+
+    ex = one(db, Exhibition, "club-weapon")
+    for order, slug in enumerate(CLUB_WEAPON):
+        link_work(db, ex, one(db, Artwork, slug), order)
 
     ex = one(db, Exhibition, "june-bell")
     for order, (title, materials) in enumerate(JUNE_BELL):
